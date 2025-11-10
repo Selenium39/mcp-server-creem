@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "creem": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/mcp-server-creem/build/index.js"
+      ],
+      "env": {
+        "CREEM_API_KEY": "your-creem-api-key-here",
+        "CREEM_TEST_MODE": "true"
+      }
+    }
+  }
+}
+

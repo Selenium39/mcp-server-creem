@@ -1,0 +1,48 @@
+{
+  "name": "mcp-server-creem",
+  "version": "1.0.0",
+  "description": "MCP Server for Creem.io - Manage SaaS subscriptions, products, and payments",
+  "main": "build/index.js",
+  "type": "module",
+  "bin": {
+    "mcp-server-creem": "./build/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "prepare": "npm run build",
+    "watch": "tsc --watch",
+    "dev": "node --inspect build/index.js"
+  },
+  "keywords": [
+    "mcp",
+    "creem",
+    "saas",
+    "subscriptions",
+    "payments",
+    "billing",
+    "model-context-protocol",
+    "ai",
+    "claude",
+    "stripe-alternative",
+    "merchant-of-record"
+  ],
+  "author": "MCP Server Creem Contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Selenium39/mcp-server-creem.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Selenium39/mcp-server-creem/issues"
+  },
+  "homepage": "https://github.com/Selenium39/mcp-server-creem#readme",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "axios": "^1.7.2",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

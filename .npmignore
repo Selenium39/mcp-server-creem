@@ -1,0 +1,44 @@
+# Source files (only ship compiled JS)
+src/
+
+# Development files
+tsconfig.json
+.gitignore
+
+# Documentation (keep README, LICENSE, CHANGELOG)
+ARCHITECTURE.md
+CONTRIBUTING.md
+PROJECT_SUMMARY.md
+QUICKSTART.md
+EXAMPLES.md
+
+# Config examples
+claude_desktop_config.example.json
+env.example
+
+# Git
+.git/
+.github/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*
+
+# Testing
+coverage/
+.nyc_output/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Misc
+*.tmp
+.cache/
+
