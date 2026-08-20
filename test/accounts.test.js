@@ -87,6 +87,33 @@ test('CREEM_DEFAULT_ACCOUNT makes the argument fall back instead of erroring', (
 
   assert.equal(registry.resolve().name, 'beta');
   assert.equal(registry.resolve('alpha').name, 'alpha');
+  assert.equal(registry.defaultAccountName, 'beta');
+  assert.deepEqual(
+    registry.describe().filter((account) => account.isDefault).map((account) => account.account),
+    ['beta']
+  );
+});
+
+test('a configured default keeps the account argument optional in the schema', () => {
+  const registry = loadAccountRegistry({
+    CREEM_ACCOUNTS: TWO_ACCOUNTS,
+    CREEM_DEFAULT_ACCOUNT: 'beta',
+  });
+  const schema = getProduct(buildToolDefinitions(registry)).inputSchema;
+
+  // The schema must match resolve(), or a client reading "required" always
+  // passes an account and the default is never used.
+  assert.ok(!(schema.required ?? []).includes(ACCOUNT_ARG));
+  assert.deepEqual(schema.properties[ACCOUNT_ARG].enum, ['alpha', 'beta']);
+  assert.match(schema.properties[ACCOUNT_ARG].description, /falls back to "beta"/);
+});
+
+test('an account may itself be called "accounts"', () => {
+  const registry = loadAccountRegistry({
+    CREEM_ACCOUNTS: '{"accounts":{"apiKey":"creem_meta"},"other":"creem_other"}',
+  });
+
+  assert.deepEqual(registry.names, ['accounts', 'other']);
 });
 
 test('resolving without a choice explains what to do', () => {
@@ -147,4 +174,45 @@ test('unknown tools are rejected against the resolved account', async () => {
 
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /Unknown tool: not_a_tool/);
+});
+
+test('a successful multi-account call names the account it used', async () => {
+  const registry = loadAccountRegistry({ CREEM_ACCOUNTS: TWO_ACCOUNTS });
+  const account = registry.resolve('beta');
+  const requests = [];
+
+  account.client.get = async (endpoint, params) => {
+    requests.push({ endpoint, params });
+    return { id: 'prod_1', name: 'Widget' };
+  };
+
+  const result = await handleToolCall('get_product', { product_id: 'prod_1', account: 'beta' }, registry);
+
+  assert.equal(result.isError, undefined);
+  assert.deepEqual(requests, [{ endpoint: '/v1/products', params: { product_id: 'prod_1' } }]);
+  assert.equal(result.content[0].text, 'Creem account: beta');
+  assert.deepEqual(JSON.parse(result.content[1].text), { id: 'prod_1', name: 'Widget' });
+});
+
+test('a single-account call is not prefixed', async () => {
+  const registry = loadAccountRegistry({ CREEM_API_KEY: 'creem_legacy' });
+  registry.resolve().client.get = async () => ({ id: 'prod_1' });
+
+  const result = await handleToolCall('get_product', { product_id: 'prod_1' }, registry);
+
+  assert.equal(result.content.length, 1);
+  assert.deepEqual(JSON.parse(result.content[0].text), { id: 'prod_1' });
+});
+
+test('an API failure is reported against the account that raised it', async () => {
+  const registry = loadAccountRegistry({ CREEM_ACCOUNTS: TWO_ACCOUNTS });
+  registry.resolve('alpha').client.get = async () => {
+    throw new Error('Creem API Error (401): Unauthorized');
+  };
+
+  const result = await handleToolCall('get_product', { product_id: 'prod_1', account: 'alpha' }, registry);
+
+  assert.equal(result.isError, true);
+  assert.equal(result.content[0].text, 'Creem account: alpha');
+  assert.match(result.content[1].text, /Creem API Error \(401\)/);
 });

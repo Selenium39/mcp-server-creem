@@ -47,7 +47,7 @@ One account:
 Several accounts (see [Multiple accounts](#multiple-accounts)):
 
 - `CREEM_ACCOUNTS`: JSON object mapping account names to their config
-- `CREEM_ACCOUNTS_FILE`: Path to a JSON file with the same shape, so keys stay out of your MCP config
+- `CREEM_ACCOUNTS_FILE`: Path to a JSON file of accounts, so keys stay out of your MCP config
 - `CREEM_DEFAULT_ACCOUNT` (optional): Account to use when a tool call does not name one
 
 `CREEM_ACCOUNTS_FILE` wins over `CREEM_ACCOUNTS`, which wins over `CREEM_API_KEY`.
@@ -104,7 +104,8 @@ API key. Every tool then takes an `account` argument naming the account to act o
 ```
 
 To keep API keys out of your MCP config, put them in a file instead and point
-`CREEM_ACCOUNTS_FILE` at it:
+`CREEM_ACCOUNTS_FILE` at it. Both variables accept the same two forms: a direct
+`{name: config}` mapping, or that mapping wrapped under an `accounts` key.
 
 ```json
 {
@@ -135,8 +136,8 @@ Behaviour with several accounts configured:
   names, so a call cannot silently hit the wrong business.
 - A `list_creem_accounts` tool reports each account's label, mode and base URL.
   API keys are never returned.
-- Set `CREEM_DEFAULT_ACCOUNT` to make `account` optional again and fall back to
-  that account.
+- Set `CREEM_DEFAULT_ACCOUNT` to make `account` optional again, in the advertised
+  tool schema as well as at runtime, and fall back to that account.
 - Every response is prefixed with the account it came from.
 
 A single-account setup using `CREEM_API_KEY` is unchanged: `account` stays

@@ -457,7 +457,11 @@ function describeAccountArg(registry: CreemAccountRegistry): string {
     return `Creem account to act on. Only "${registry.names[0]}" is configured, so this can be omitted.`;
   }
 
-  return `Creem account to act on, one of: ${registry.names.join(', ')}. Each account is a separate Creem business with its own products, customers and payouts, so choose deliberately.`;
+  const choices = `Creem account to act on, one of: ${registry.names.join(', ')}. Each account is a separate Creem business with its own products, customers and payouts, so choose deliberately.`;
+
+  return registry.hasDefaultAccount
+    ? `${choices} Omitting it falls back to "${registry.defaultAccountName}".`
+    : choices;
 }
 
 function withAccountArg(tool: Tool, registry: CreemAccountRegistry): Tool {
@@ -467,8 +471,9 @@ function withAccountArg(tool: Tool, registry: CreemAccountRegistry): Tool {
     description: describeAccountArg(registry),
   };
 
-  // With one account the argument stays optional so single-key setups are unchanged.
-  const required = registry.isSingleAccount
+  // The argument is only mandatory when omitting it could not be resolved, so a
+  // single account or a configured CREEM_DEFAULT_ACCOUNT both keep it optional.
+  const required = registry.hasDefaultAccount
     ? tool.inputSchema.required
     : [...(tool.inputSchema.required ?? []), ACCOUNT_ARG];
 

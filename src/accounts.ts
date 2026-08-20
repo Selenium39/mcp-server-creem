@@ -56,6 +56,22 @@ export class CreemAccountRegistry {
   }
 
   /**
+   * Name a tool call falls back to when it does not choose an account,
+   * or undefined when a choice is mandatory.
+   */
+  get defaultAccountName(): string | undefined {
+    if (this.fallbackName) return this.fallbackName;
+    return this.isSingleAccount ? this.names[0] : undefined;
+  }
+
+  /**
+   * Whether a call can omit the account argument and still resolve
+   */
+  get hasDefaultAccount(): boolean {
+    return this.defaultAccountName !== undefined;
+  }
+
+  /**
    * Public summary of the configured accounts. Never includes API keys.
    */
   describe() {
@@ -64,7 +80,7 @@ export class CreemAccountRegistry {
       label: account.label,
       testMode: account.testMode,
       baseUrl: account.client.getBaseURL(),
-      isDefault: account.name === this.resolveDefaultName(),
+      isDefault: account.name === this.defaultAccountName,
     }));
   }
 
@@ -75,7 +91,7 @@ export class CreemAccountRegistry {
    * single-key setups keep working unchanged.
    */
   resolve(requested?: string): CreemAccount {
-    const name = requested ?? this.resolveDefaultName();
+    const name = requested ?? this.defaultAccountName;
 
     if (!name) {
       throw new Error(
@@ -93,11 +109,13 @@ export class CreemAccountRegistry {
 
     return account;
   }
+}
 
-  private resolveDefaultName(): string | undefined {
-    if (this.fallbackName) return this.fallbackName;
-    return this.isSingleAccount ? this.names[0] : undefined;
-  }
+function looksLikeAccountConfig(value: unknown): boolean {
+  if (typeof value === 'string') return true;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+
+  return typeof (value as Record<string, unknown>).apiKey === 'string';
 }
 
 function parseAccountsJson(raw: string, source: string): Record<string, unknown> {
@@ -117,7 +135,9 @@ function parseAccountsJson(raw: string, source: string): Record<string, unknown>
   const record = parsed as Record<string, unknown>;
   const nested = record.accounts;
 
-  if (nested !== undefined) {
+  // Accounts may be wrapped in an "accounts" key. An account of that name is
+  // still addressable, because a wrapper never looks like an account config.
+  if (nested !== undefined && !looksLikeAccountConfig(nested)) {
     if (typeof nested !== 'object' || nested === null || Array.isArray(nested)) {
       throw new Error(`${source}: "accounts" must be a JSON object`);
     }
