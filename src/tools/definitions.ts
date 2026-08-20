@@ -4,7 +4,19 @@
  */
 
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
+import type { CreemAccountRegistry } from '../accounts.js';
 
+/**
+ * Name of the argument every Creem tool accepts to pick an account
+ */
+export const ACCOUNT_ARG = 'account';
+
+export const LIST_ACCOUNTS_TOOL = 'list_creem_accounts';
+
+/**
+ * Tools that talk to the Creem API. The account argument is added by
+ * buildToolDefinitions so the enum can list the configured accounts.
+ */
 export const tools: Tool[] = [
   // Product Management
   {
@@ -429,3 +441,55 @@ export const tools: Tool[] = [
   },
 ];
 
+
+const listAccountsTool: Tool = {
+  name: LIST_ACCOUNTS_TOOL,
+  description:
+    'List the configured Creem accounts with their label, mode and API base URL. Call this when you are unsure which account owns a product, customer or subscription.',
+  inputSchema: {
+    type: 'object',
+    properties: {},
+  },
+};
+
+function describeAccountArg(registry: CreemAccountRegistry): string {
+  if (registry.isSingleAccount) {
+    return `Creem account to act on. Only "${registry.names[0]}" is configured, so this can be omitted.`;
+  }
+
+  return `Creem account to act on, one of: ${registry.names.join(', ')}. Each account is a separate Creem business with its own products, customers and payouts, so choose deliberately.`;
+}
+
+function withAccountArg(tool: Tool, registry: CreemAccountRegistry): Tool {
+  const accountProperty = {
+    type: 'string',
+    enum: registry.names,
+    description: describeAccountArg(registry),
+  };
+
+  // With one account the argument stays optional so single-key setups are unchanged.
+  const required = registry.isSingleAccount
+    ? tool.inputSchema.required
+    : [...(tool.inputSchema.required ?? []), ACCOUNT_ARG];
+
+  return {
+    ...tool,
+    inputSchema: {
+      ...tool.inputSchema,
+      properties: {
+        ...tool.inputSchema.properties,
+        [ACCOUNT_ARG]: accountProperty,
+      },
+      ...(required ? { required } : {}),
+    },
+  };
+}
+
+/**
+ * Build the tool list advertised to the client for the configured accounts.
+ */
+export function buildToolDefinitions(registry: CreemAccountRegistry): Tool[] {
+  const apiTools = tools.map((tool) => withAccountArg(tool, registry));
+
+  return registry.isSingleAccount ? apiTools : [listAccountsTool, ...apiTools];
+}

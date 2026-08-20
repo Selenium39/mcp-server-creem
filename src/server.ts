@@ -8,14 +8,14 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { CreemClient } from './client.js';
-import { tools } from './tools/definitions.js';
+import type { CreemAccountRegistry } from './accounts.js';
+import { buildToolDefinitions } from './tools/definitions.js';
 import { handleToolCall } from './tools/handlers.js';
 
 /**
  * Initialize and configure the MCP server
  */
-export function createServer(creem: CreemClient) {
+export function createServer(registry: CreemAccountRegistry) {
   const server = new Server(
     {
       name: 'mcp-server-creem',
@@ -28,6 +28,8 @@ export function createServer(creem: CreemClient) {
     }
   );
 
+  const tools = buildToolDefinitions(registry);
+
   // Handle tool list requests
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     return { tools };
@@ -36,7 +38,7 @@ export function createServer(creem: CreemClient) {
   // Handle tool execution requests
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
-    return await handleToolCall(name, args || {}, creem);
+    return await handleToolCall(name, args || {}, registry);
   });
 
   return server;
@@ -45,11 +47,16 @@ export function createServer(creem: CreemClient) {
 /**
  * Start the MCP server
  */
-export async function startServer(server: Server, testMode: boolean, baseURL: string) {
+export async function startServer(server: Server, registry: CreemAccountRegistry) {
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  
-  console.error(`MCP Server for Creem.io running in ${testMode ? 'TEST' : 'PRODUCTION'} mode`);
-  console.error(`Base URL: ${baseURL}`);
-}
 
+  console.error(`MCP Server for Creem.io running with ${registry.size} account(s)`);
+
+  for (const account of registry.describe()) {
+    const mode = account.testMode ? 'TEST' : 'PRODUCTION';
+    const label = account.label ? ` (${account.label})` : '';
+    const marker = account.isDefault && registry.size > 1 ? ' [default]' : '';
+    console.error(`  - ${account.account}${label}: ${mode} mode, ${account.baseUrl}${marker}`);
+  }
+}

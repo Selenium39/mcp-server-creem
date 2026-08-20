@@ -39,8 +39,18 @@ npm run build
 
 Set the following environment variables:
 
-- `CREEM_API_KEY` (required): Your Creem API key
+One account:
+
+- `CREEM_API_KEY`: Your Creem API key
 - `CREEM_TEST_MODE` (optional): Set to `true` to use test mode (default: `false`)
+
+Several accounts (see [Multiple accounts](#multiple-accounts)):
+
+- `CREEM_ACCOUNTS`: JSON object mapping account names to their config
+- `CREEM_ACCOUNTS_FILE`: Path to a JSON file with the same shape, so keys stay out of your MCP config
+- `CREEM_DEFAULT_ACCOUNT` (optional): Account to use when a tool call does not name one
+
+`CREEM_ACCOUNTS_FILE` wins over `CREEM_ACCOUNTS`, which wins over `CREEM_API_KEY`.
 
 ### Getting Your API Key
 
@@ -72,6 +82,65 @@ For Claude Desktop on macOS, the config file is typically at:
 ```
 ~/Library/Application Support/Claude/claude_desktop_config.json
 ```
+
+
+### Multiple accounts
+
+If you sell through more than one Creem account, give each one a name and its own
+API key. Every tool then takes an `account` argument naming the account to act on.
+
+```json
+{
+  "mcpServers": {
+    "creem": {
+      "command": "node",
+      "args": ["/path/to/mcp-server-creem/build/index.js"],
+      "env": {
+        "CREEM_ACCOUNTS": "{\"acme\":{\"apiKey\":\"creem_live_...\",\"label\":\"Acme Inc\"},\"sandbox\":{\"apiKey\":\"creem_test_...\",\"testMode\":true}}"
+      }
+    }
+  }
+}
+```
+
+To keep API keys out of your MCP config, put them in a file instead and point
+`CREEM_ACCOUNTS_FILE` at it:
+
+```json
+{
+  "accounts": {
+    "acme": {
+      "label": "Acme Inc",
+      "apiKey": "creem_live_..."
+    },
+    "sandbox": {
+      "apiKey": "creem_test_...",
+      "testMode": true
+    }
+  }
+}
+```
+
+Per account:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `apiKey` | yes | The account's Creem API key. A bare string may be used in place of the object. |
+| `testMode` | no | `true` routes that account at `https://test-api.creem.io` (default: `false`) |
+| `label` | no | Human-readable name, shown by `list_creem_accounts` |
+
+Behaviour with several accounts configured:
+
+- `account` becomes a required argument on every tool, listing the configured
+  names, so a call cannot silently hit the wrong business.
+- A `list_creem_accounts` tool reports each account's label, mode and base URL.
+  API keys are never returned.
+- Set `CREEM_DEFAULT_ACCOUNT` to make `account` optional again and fall back to
+  that account.
+- Every response is prefixed with the account it came from.
+
+A single-account setup using `CREEM_API_KEY` is unchanged: `account` stays
+optional and `list_creem_accounts` is not advertised.
 
 ## Available Tools
 
@@ -393,6 +462,9 @@ npm run watch
 
 # Run in development
 npm run dev
+
+# Run tests
+npm test
 ```
 
 ## Resources

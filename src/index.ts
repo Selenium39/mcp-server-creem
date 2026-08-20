@@ -5,36 +5,21 @@
  * Main entry point
  */
 
-import { CreemClient } from './client.js';
+import { loadAccountRegistry } from './accounts.js';
 import { createServer, startServer } from './server.js';
 
 /**
  * Main function
  */
 async function main() {
-  // Get API key from environment variable
-  const API_KEY = process.env.CREEM_API_KEY || '';
-  const TEST_MODE = process.env.CREEM_TEST_MODE === 'true';
+  const registry = loadAccountRegistry();
 
-  // Validate API key
-  if (!API_KEY) {
-    console.error('Error: CREEM_API_KEY environment variable is required');
-    process.exit(1);
-  }
-
-  // Initialize Creem client
-  const creem = new CreemClient({
-    apiKey: API_KEY,
-    testMode: TEST_MODE,
-  });
-
-  // Create and start MCP server
-  const server = createServer(creem);
-  await startServer(server, TEST_MODE, creem.getBaseURL());
+  const server = createServer(registry);
+  await startServer(server, registry);
 }
 
 // Run the server
 main().catch((error) => {
-  console.error('Server error:', error);
+  console.error(`Server error: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);
 });

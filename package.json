@@ -11,7 +11,9 @@
     "build": "tsc",
     "prepare": "npm run build",
     "watch": "tsc --watch",
-    "dev": "node --inspect build/index.js"
+    "dev": "node --inspect build/index.js",
+    "pretest": "npm run build",
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "mcp",
@@ -24,7 +26,8 @@
     "ai",
     "claude",
     "stripe-alternative",
-    "merchant-of-record"
+    "merchant-of-record",
+    "multi-account"
   ],
   "author": "MCP Server Creem Contributors",
   "license": "MIT",

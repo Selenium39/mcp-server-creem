@@ -4,6 +4,8 @@
  */
 
 import { CreemClient } from '../client.js';
+import type { CreemAccount, CreemAccountRegistry } from '../accounts.js';
+import { ACCOUNT_ARG, LIST_ACCOUNTS_TOOL } from './definitions.js';
 import type {
   Product,
   Customer,
@@ -49,84 +51,140 @@ function formatError(error: unknown) {
 }
 
 /**
+ * Prefix a response with the account it came from, so a multi-account caller
+ * can always see which business was touched.
+ */
+function withAccountContext(
+  response: { content: { type: 'text'; text: string }[]; isError?: boolean },
+  account: CreemAccount,
+  registry: CreemAccountRegistry
+) {
+  if (registry.isSingleAccount) return response;
+
+  return {
+    ...response,
+    content: [
+      { type: 'text' as const, text: `Creem account: ${account.name}` },
+      ...response.content,
+    ],
+  };
+}
+
+/**
+ * Split the account selector out of the tool arguments
+ */
+function takeAccountArg(args: Record<string, unknown>) {
+  const { [ACCOUNT_ARG]: requested, ...rest } = args;
+
+  if (requested !== undefined && typeof requested !== 'string') {
+    throw new Error(`"${ACCOUNT_ARG}" must be a string naming a configured Creem account`);
+  }
+
+  return { requested, rest };
+}
+
+/**
  * Handle tool execution
  */
 export async function handleToolCall(
   name: string,
   args: Record<string, unknown>,
-  creem: CreemClient
+  registry: CreemAccountRegistry
 ) {
+  let account: CreemAccount;
+  let toolArgs: Record<string, unknown>;
+
   try {
-    switch (name) {
-      // Product Management
-      case 'create_product':
-        return await handleCreateProduct(args, creem);
-      
-      case 'get_product':
-        return await handleGetProduct(args, creem);
-      
-      case 'search_products':
-        return await handleSearchProducts(args, creem);
+    const { requested, rest } = takeAccountArg(args);
 
-      // Checkout Sessions
-      case 'create_checkout':
-        return await handleCreateCheckout(args, creem);
-      
-      case 'get_checkout':
-        return await handleGetCheckout(args, creem);
-
-      // Customer Management
-      case 'get_customer':
-        return await handleGetCustomer(args, creem);
-      
-      case 'list_customers':
-        return await handleListCustomers(args, creem);
-      
-      case 'create_customer_portal_link':
-        return await handleCreateCustomerPortalLink(args, creem);
-
-      // Subscription Management
-      case 'get_subscription':
-        return await handleGetSubscription(args, creem);
-      
-      case 'cancel_subscription':
-        return await handleCancelSubscription(args, creem);
-      
-      case 'update_subscription':
-        return await handleUpdateSubscription(args, creem);
-      
-      case 'upgrade_subscription':
-        return await handleUpgradeSubscription(args, creem);
-
-      // License Key Management
-      case 'activate_license':
-        return await handleActivateLicense(args, creem);
-      
-      case 'deactivate_license':
-        return await handleDeactivateLicense(args, creem);
-      
-      case 'validate_license':
-        return await handleValidateLicense(args, creem);
-
-      // Discount Codes
-      case 'create_discount':
-        return await handleCreateDiscount(args, creem);
-      
-      case 'get_discount':
-        return await handleGetDiscount(args, creem);
-      
-      case 'delete_discount':
-        return await handleDeleteDiscount(args, creem);
-
-      // Transactions
-      case 'search_transactions':
-        return await handleSearchTransactions(args, creem);
-
-      default:
-        throw new Error(`Unknown tool: ${name}`);
+    if (name === LIST_ACCOUNTS_TOOL) {
+      return formatResponse(registry.describe());
     }
+
+    account = registry.resolve(requested);
+    toolArgs = rest;
   } catch (error) {
     return formatError(error);
+  }
+
+  const creem = account.client;
+
+  try {
+    const response = await dispatch(name, toolArgs, creem);
+    return withAccountContext(response, account, registry);
+  } catch (error) {
+    return withAccountContext(formatError(error), account, registry);
+  }
+}
+
+async function dispatch(name: string, args: Record<string, unknown>, creem: CreemClient) {
+  switch (name) {
+    // Product Management
+    case 'create_product':
+      return await handleCreateProduct(args, creem);
+    
+    case 'get_product':
+      return await handleGetProduct(args, creem);
+    
+    case 'search_products':
+      return await handleSearchProducts(args, creem);
+
+    // Checkout Sessions
+    case 'create_checkout':
+      return await handleCreateCheckout(args, creem);
+    
+    case 'get_checkout':
+      return await handleGetCheckout(args, creem);
+
+    // Customer Management
+    case 'get_customer':
+      return await handleGetCustomer(args, creem);
+    
+    case 'list_customers':
+      return await handleListCustomers(args, creem);
+    
+    case 'create_customer_portal_link':
+      return await handleCreateCustomerPortalLink(args, creem);
+
+    // Subscription Management
+    case 'get_subscription':
+      return await handleGetSubscription(args, creem);
+    
+    case 'cancel_subscription':
+      return await handleCancelSubscription(args, creem);
+    
+    case 'update_subscription':
+      return await handleUpdateSubscription(args, creem);
+    
+    case 'upgrade_subscription':
+      return await handleUpgradeSubscription(args, creem);
+
+    // License Key Management
+    case 'activate_license':
+      return await handleActivateLicense(args, creem);
+    
+    case 'deactivate_license':
+      return await handleDeactivateLicense(args, creem);
+    
+    case 'validate_license':
+      return await handleValidateLicense(args, creem);
+
+    // Discount Codes
+    case 'create_discount':
+      return await handleCreateDiscount(args, creem);
+    
+    case 'get_discount':
+      return await handleGetDiscount(args, creem);
+    
+    case 'delete_discount':
+      return await handleDeleteDiscount(args, creem);
+
+    // Transactions
+    case 'search_transactions':
+      return await handleSearchTransactions(args, creem);
+
+    default:
+      throw new Error(`Unknown tool: ${name}`);
   }
 }
 

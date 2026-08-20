@@ -8,6 +8,9 @@ pnpm-lock.yaml
 build/
 dist/
 *.js
+
+# ...but the test suite is plain JS and is source, not build output
+!test/*.test.js
 *.js.map
 *.d.ts
 *.d.ts.map
